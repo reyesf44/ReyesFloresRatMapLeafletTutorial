@@ -1,0 +1,165 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <title>Boston Rat Map</title>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+  <!-- Leaflet CSS -->
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.4.0/dist/leaflet.css" />
+
+  <!-- Marker Cluster CSS -->
+  <link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.4.1/dist/MarkerCluster.css" />
+  <link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.4.1/dist/MarkerCluster.Default.css" />
+
+  <!-- Leaflet JavaScript -->
+  <script src="https://unpkg.com/leaflet@1.4.0/dist/leaflet.js"></script>
+
+  <!-- Marker Cluster JavaScript -->
+  <script src="https://unpkg.com/leaflet.markercluster@1.4.1/dist/leaflet.markercluster.js"></script>
+
+  <!-- jQuery for loading GeoJSON -->
+  <script src="https://code.jquery.com/jquery-2.1.1.min.js"></script>
+
+  <style>
+    html, body {
+      height: 100%;
+      margin: 0;
+      padding: 0;
+    }
+
+    #map {
+      height: 100vh;
+      width: 100vw;
+    }
+
+    .legend {
+      background: white;
+      padding: 10px;
+      line-height: 18px;
+      color: #333;
+      box-shadow: 0 0 10px rgba(0,0,0,0.2);
+      border-radius: 5px;
+      font-family: Arial, sans-serif;
+      font-size: 13px;
+    }
+
+    .legend i {
+      width: 18px;
+      height: 18px;
+      float: left;
+      margin-right: 8px;
+      opacity: 0.7;
+    }
+  </style>
+</head>
+
+<body>
+
+<div id="map"></div>
+
+<script>
+  // Initialize the map centered on Boston
+  var map = L.map('map').setView([42.35, -71.08], 13);
+
+  // Add OpenStreetMap basemap
+  L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+    maxZoom: 19,
+    attribution: '&copy; OpenStreetMap contributors'
+  }).addTo(map);
+
+  // Function for neighborhood density colors
+  function getColor(density) {
+    if (density > 80) return "#006837";
+    else if (density > 40) return "#31a354";
+    else if (density > 20) return "#78c679";
+    else if (density > 10) return "#c2e699";
+    else if (density > 0) return "#ffffcc";
+    else return "#f7f7f7";
+  }
+
+  // Load neighborhood GeoJSON choropleth layer
+  $.getJSON("neighborhoods.geojson", function(hoodData) {
+    L.geoJson(hoodData, {
+      style: function(feature) {
+        var density = feature.properties.density;
+
+        return {
+          color: "#999",
+          weight: 1,
+          fillColor: getColor(density),
+          fillOpacity: 0.6
+        };
+      },
+
+      onEachFeature: function(feature, layer) {
+        layer.bindPopup(
+          "<strong>" + feature.properties.Name + "</strong><br>" +
+          feature.properties.density + " rats per square mile"
+        );
+      }
+    }).addTo(map);
+  });
+
+  // Load rodent GeoJSON with rat icons and marker clustering
+  $.getJSON("rodents.geojson", function(data) {
+
+    // Custom rat icon
+    var ratIcon = L.icon({
+      iconUrl: 'rat.png',
+      iconSize: [60, 50]
+    });
+
+    // Create marker cluster group
+    var clusters = L.markerClusterGroup();
+
+    // Create rodent layer
+    var rodents = L.geoJson(data, {
+      pointToLayer: function(feature, latlng) {
+        var marker = L.marker(latlng, { icon: ratIcon });
+
+        marker.bindPopup(
+          "<strong>Rodent Activity</strong><br>" +
+          feature.properties.Location + "<br>" +
+          feature.properties.OPEN_DT
+        );
+
+        return marker;
+      }
+    });
+
+    // Add rodent points to clusters, then add clusters to map
+    clusters.addLayer(rodents);
+    map.addLayer(clusters);
+  });
+
+  // Add legend
+  var legend = L.control({position: 'bottomright'});
+
+  legend.onAdd = function(map) {
+    var div = L.DomUtil.create('div', 'legend');
+    var grades = [0, 10, 20, 40, 80];
+    var labels = [];
+
+    div.innerHTML += "<strong>Rats per square mile</strong><br>";
+
+    for (var i = 0; i < grades.length; i++) {
+      var from = grades[i];
+      var to = grades[i + 1];
+
+      labels.push(
+        '<i style="background:' + getColor(from + 1) + '"></i> ' +
+        from + (to ? '&ndash;' + to : '+')
+      );
+    }
+
+    div.innerHTML += labels.join('<br>');
+    return div;
+  };
+
+  legend.addTo(map);
+
+</script>
+
+</body>
+</html>
